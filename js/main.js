@@ -430,7 +430,7 @@
         .to(slate, { xPercent: 130, duration: 0.45, ease: 'power3.in' }, 1.9)
         .set(slate, { visibility: 'hidden' });
     };
-    $$('[data-scene]').forEach((sec) => ScrollTrigger.create({ trigger: sec, start: 'top 55%', end: 'bottom 45%', onEnter: () => play(sec), onEnterBack: () => play(sec) }));
+    $$('[data-scene]').forEach((sec) => ScrollTrigger.create({ trigger: sec, start: () => (mobile() ? 'top 25%' : 'top 55%'), end: 'bottom 45%', onEnter: () => play(sec), onEnterBack: () => play(sec) }));
   }
 
   addEventListener('load', () => ScrollTrigger.refresh());

@@ -354,6 +354,7 @@ em{font-family:var(--f-s);font-style:italic;font-weight:400;letter-spacing:0;tex
   .lede{font-size:17px}
   .beat{font-size:clamp(40px,11vw,64px)}
   .run-copy{left:20px;right:20px;bottom:28px}
+  .run::after{background:linear-gradient(0deg,var(--shade-3) 0%,var(--shade-2) 35%,var(--shade-1) 60%)}
   .spec{grid-template-columns:1fr 1fr}
   .spec div:nth-child(2){box-shadow:none}
   .vote-head{padding:0 20px}
