@@ -440,7 +440,7 @@ em{font-family:var(--f-s);font-style:italic;font-weight:400;letter-spacing:0;tex
 .df-coin img{width:44px;height:44px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px var(--paper),0 0 0 3.5px var(--pen)}
 .df-coin b{font:900 26px/1 var(--f-d)}
 .df-coin span{opacity:.6}
-.paste-try button img{width:22px;height:22px;border-radius:50%;object-fit:cover;margin:-4px 6px -4px -8px;vertical-align:middle}
+.paste-try button{display:inline-flex;align-items:center;gap:6px}.paste-try button img{width:20px;height:20px;border-radius:50%;object-fit:cover;margin-left:-6px;flex:none}
 @media (max-width:799px){.cf-id .cf-tick{font-size:48px}.cf-logo{width:56px;height:56px}.cf-art{height:200px}}
 
 .meter-feed span{display:flex;align-items:center;gap:6px}
