@@ -77,7 +77,12 @@ const restX = BL / CW, restY = BH / CH;
 const clothGeo = new THREE.PlaneGeometry(BL, BH, CW, CH);
 const texCanvas = document.createElement('canvas'); texCanvas.width = 2048; texCanvas.height = 340;
 const tex = new THREE.CanvasTexture(texCanvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+let mascot = null, mascotSrc = null;
 function paintBanner() {
+  if ((S.mascot || null) !== mascotSrc) { // a known coin's mascot gets printed on the banner too
+    mascotSrc = S.mascot || null; mascot = null;
+    if (mascotSrc) { const im = new Image(); im.onload = () => { if (mascotSrc === im.dataset.src) { mascot = im; paintBanner(); } }; im.dataset.src = mascotSrc; im.src = mascotSrc; }
+  }
   const c = texCanvas.getContext('2d'); const w = texCanvas.width, h = texCanvas.height;
   c.fillStyle = '#f6f1e6'; c.fillRect(0, 0, w, h);
   // fabric weave + seams
@@ -88,8 +93,10 @@ function paintBanner() {
   c.textBaseline = 'middle'; c.textAlign = 'left';
   c.font = '900 250px Shoulders, Impact, sans-serif'; let tw = c.measureText(txt).width;
   c.font = '900 150px Shoulders, Impact, sans-serif'; let lw = c.measureText(line).width;
-  const total = tw + 70 + lw; const s = Math.min(1, (w * 0.94) / total);
+  const mh = h * 0.86, mw = mascot ? mh * (mascot.width / mascot.height) : 0;
+  const total = mw + (mascot ? 50 : 0) + tw + 70 + lw; const s = Math.min(1, (w * 0.94) / total);
   let x = (w - total * s) / 2;
+  if (mascot) { c.drawImage(mascot, x, (h - mh) / 2, mw * s, mh); x += (mw + 50) * s; }
   c.save(); c.translate(x, h / 2 + 8); c.scale(s, 1);
   c.fillStyle = '#c8261c'; c.font = '900 250px Shoulders, Impact, sans-serif'; c.fillText(txt, 0, 0);
   c.fillStyle = '#16171b'; c.font = '900 150px Shoulders, Impact, sans-serif'; c.fillText(line, tw + 70, 6);

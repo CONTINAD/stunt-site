@@ -1,25 +1,40 @@
-/* Hero: a drone light show over the bay. Drones launch from the skyline, spell the ticker,
-   then re-form as you scroll: ticker -> coin (the fee) -> ballot (the vote) -> plane towing a banner. */
+/* Hero, one continuous shot: a giant extruded STUNT stands in the bay, a drone fleet idles over the skyline.
+   Scroll flies the camera low over the letters into the show: grid -> ticker -> coin (the fee) -> ballot (the vote)
+   -> plane towing a banner, then tilts up as the fleet climbs away. RGB split appears only with fast scroll. */
 import * as THREE from 'three';
+import G from './glyphs.js';
 
 const S = window.STAGE;
 const cv = document.getElementById('swarm');
 const hero = document.getElementById('hero');
+const plate = document.querySelector('.hero-plate');
 const hud = document.getElementById('dronecount');
 const isMob = () => innerWidth < 800;
-const N = isMob() ? 1900 : 4200;
+const MOB = isMob();
+const N = MOB ? 1900 : 4200;
 const PLATE = { w: 2048, h: 1143, water: 0.672, skyTop: 0.535 };
 
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: false, powerPreference: 'high-performance' }); }
-catch (e) { cv.remove(); throw e; }
+try { renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: !MOB, powerPreference: 'high-performance' }); }
+catch (e) { cv.remove(); document.documentElement.classList.add('no-gl'); window.dispatchEvent(new Event('stunt:gl')); throw e; }
 renderer.setClearColor(0x000000, 0);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.autoClear = false;
+const gl = renderer.getContext();
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 400);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 600);
 camera.position.set(0, 0, 20);
-const VH = 2 * 20 * Math.tan(THREE.MathUtils.degToRad(17.5));
+const TAN = Math.tan(THREE.MathUtils.degToRad(17.5));
+const VH = 2 * 20 * TAN;
 
-let W = 1, H = 1, K = 1, waterY = 0; // K = world units per css px
+/* depths: the fleet flies far out over the bay; the letters stand close in the water */
+const ZF = -30;             // formation plane
+const CHZ = 6;              // camera z while the show plays (formations are sized for this distance)
+const DS = (CHZ - ZF) / 20; // formation-plane scale vs the z=0 plane seen from the rest camera
+const ZH = 6;               // headline front face
+const ZP = -80;             // where the skyline plate "is", for parallax
+
+let W = 1, H = 1, K = 1, waterY = 0;
 const pos = new Float32Array(N * 3);
 const alpha = new Float32Array(N);
 const seed = new Float32Array(N);
@@ -27,8 +42,7 @@ const col = new Float32Array(N * 3);
 for (let i = 0; i < N; i++) {
   seed[i] = Math.random();
   const gold = Math.random() < 0.16;
-  const c = gold ? [1.0, 0.78, 0.36] : [1.0, 0.95, 0.86];
-  col.set(c, i * 3);
+  col.set(gold ? [1.0, 0.78, 0.36] : [1.0, 0.95, 0.86], i * 3);
 }
 const geo = new THREE.BufferGeometry();
 geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
@@ -47,12 +61,12 @@ const vert = /* glsl */`
     if (uMirror > 0.5) {
       below = step(uWaterY, p.y);
       p.y = 2.0 * uWaterY - p.y;
-      p.x += sin(uTime * 1.7 + p.y * 2.5 + aSeed * 3.0) * 0.05;
+      p.x += sin(uTime * 1.7 + p.y * 1.2 + aSeed * 3.0) * 0.09;
     }
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
     gl_PointSize = uSize * uPR * tw * (20.0 / -mv.z) * (uMirror > 0.5 ? 2.2 : 1.0);
-    vA = aA * tw * (uMirror > 0.5 ? 0.2 * below * smoothstep(9.0, 0.0, uWaterY - p.y) : 1.0);
+    vA = aA * tw * (uMirror > 0.5 ? 0.2 * below * smoothstep(16.0, 0.0, uWaterY - p.y) : 1.0);
     vCol = aCol;
   }`;
 const frag = /* glsl */`
@@ -69,25 +83,58 @@ const frag = /* glsl */`
   }`;
 const mkMat = (mirror) => new THREE.ShaderMaterial({
   uniforms: { uTime: { value: 0 }, uSize: { value: 7 }, uMirror: { value: mirror }, uWaterY: { value: 0 }, uPR: { value: 1 } },
-  vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+  vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false
 });
 const mat = mkMat(0), matM = mkMat(1);
-const pts = new THREE.Points(geo, mat); pts.frustumCulled = false;
-const ptsM = new THREE.Points(geo, matM); ptsM.frustumCulled = false;
+const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 2;
+const ptsM = new THREE.Points(geo, matM); ptsM.frustumCulled = false; ptsM.renderOrder = 1;
 scene.add(ptsM, pts);
 
-/* ---------- formations, sampled from 2D drawings on a grid (like a real show) ---------- */
-const NF = 4;
-let F = []; // each: {p: Float32Array(N*3), a: Float32Array(N)}
+/* ---------- the headline: real extruded type from Big Shoulders 900 outlines ---------- */
+const word = new THREE.Group(); scene.add(word);
+const letters = [];
+const capMat = new THREE.MeshStandardMaterial({ color: 0xffc23d, metalness: 0.78, roughness: 0.34, envMapIntensity: 1.1 });
+const sideMat = new THREE.MeshStandardMaterial({ color: 0x1a1712, metalness: 0.9, roughness: 0.28, envMapIntensity: 1.5 });
+let wordW = 1; const wordH = 1620;
+(function buildWord() {
+  let x = 0; const track = -30;
+  for (const ch of 'STUNT') {
+    const g = G.g[ch]; const sp = new THREE.ShapePath();
+    for (const c of g.c) {
+      if (c[0] === 'M') sp.moveTo(c[1], c[2]); else if (c[0] === 'L') sp.lineTo(c[1], c[2]);
+      else if (c[0] === 'Q') sp.quadraticCurveTo(c[1], c[2], c[3], c[4]); else if (c[0] === 'C') sp.bezierCurveTo(c[1], c[2], c[3], c[4], c[5], c[6]);
+    }
+    const geoL = new THREE.ExtrudeGeometry(sp.toShapes(), { depth: 300, bevelEnabled: true, bevelThickness: 40, bevelSize: 22, bevelSegments: MOB ? 2 : 5, curveSegments: MOB ? 5 : 9 });
+    geoL.translate(-g.a / 2, 0, -300);
+    const m = new THREE.Mesh(geoL, [capMat, sideMat]);
+    const piv = new THREE.Group(); piv.add(m); piv.position.x = x + g.a / 2;
+    word.add(piv); letters.push(piv); x += g.a + track;
+  }
+  wordW = x - track;
+  letters.forEach((l) => { l.position.x -= wordW / 2; });
+})();
+const hemi = new THREE.HemisphereLight(0x8aa0d8, 0x1a0e06, 0.7); scene.add(hemi);
+const key = new THREE.DirectionalLight(0xffe6c0, 2.2); key.position.set(-6, 10, 30); scene.add(key);
+const rim = new THREE.DirectionalLight(0xff8a3c, 3.0); rim.position.set(8, 3, -40); scene.add(rim);
+const fleet = new THREE.PointLight(0xfff1da, 60, 60, 1.6); fleet.position.set(0, 6, 0); scene.add(fleet);
+new THREE.TextureLoader().load('assets/img/hero-skyline.webp', (t) => {
+  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; t.dispose(); pm.dispose();
+  if (S.reduce) { renderer.clear(); renderer.render(scene, camera); }
+});
+
+/* ---------- formations, sampled from 2D drawings on a hex grid (like a real show) ---------- */
+const NF = 5;
+let F = [];
 let start = null;
 const off = document.createElement('canvas'); const octx = off.getContext('2d', { willReadFrequently: true });
 
 function box() {
   const k = Math.max(W / PLATE.w, H / PLATE.h); const dispH = PLATE.h * k; const top = (H - dispH) / 2;
   const yWater = top + PLATE.water * dispH; const ySky = top + PLATE.skyTop * dispH;
-  const nav = isMob() ? 60 : 72;
-  const y0 = nav + (isMob() ? 70 : 96), y1 = Math.max(y0 + 120, ySky - (isMob() ? 16 : 40));
-  const xm = isMob() ? 0.07 : 0.14; return { x0: W * xm, x1: W * (1 - xm), y0, y1, yWater };
+  const nav = MOB ? 60 : 72;
+  const y0 = nav + (MOB ? 70 : 90), y1 = Math.max(y0 + 120, ySky - (MOB ? 16 : 40));
+  const xm = MOB ? 0.07 : 0.16; return { x0: W * xm, x1: W * (1 - xm), y0, y1, yWater, ySky };
 }
 function sample(draw, b) {
   const sc = 0.5; const cw = Math.ceil(W * sc), ch = Math.ceil(H * sc);
@@ -113,11 +160,11 @@ function sample(draw, b) {
   while (all.length < N) { const q = lit[(Math.random() * lit.length) | 0] || [W / 2, H / 3]; all.push([q[0] + (Math.random() - 0.5) * 6, q[1] + (Math.random() - 0.5) * 6, 0]); }
   all.length = N;
   all.sort((u, v) => u[0] + u[1] * 0.02 - (v[0] + v[1] * 0.02));
+  const KS = K * DS;
   all.forEach((q, i) => {
-    out.p[i * 3] = (q[0] - W / 2) * K; out.p[i * 3 + 1] = (H / 2 - q[1]) * K; out.p[i * 3 + 2] = (Math.random() - 0.5) * 0.25;
+    out.p[i * 3] = (q[0] - W / 2) * KS; out.p[i * 3 + 1] = (H / 2 - q[1]) * KS; out.p[i * 3 + 2] = ZF + (Math.random() - 0.5) * 0.6;
     out.a[i] = q[2];
   });
-  out.lit = lit.length;
   return out;
 }
 function fitText(ctx, txt, b, maxH) {
@@ -127,22 +174,29 @@ function fitText(ctx, txt, b, maxH) {
   ctx.font = `900 ${fs}px Shoulders, Impact, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   return fs;
 }
+/* 0: the parked fleet, a dim lattice just above the skyline, as the rest camera sees it */
+const drawGrid = (ctx, b) => {
+  const sc = (CHZ - ZF) / (20 - ZF);
+  const toS = (xs, ys) => [W / 2 + (xs - W / 2) / sc, H / 2 + (ys - H / 2) / sc];
+  const yb = b.ySky + H * (MOB ? 0.0 : 0.035);
+  const [x0, y0] = toS(W * (MOB ? 0.08 : 0.2), yb - H * (MOB ? 0.05 : 0.045));
+  const [x1, y1] = toS(W * (MOB ? 0.92 : 0.8), yb);
+  ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+};
 const drawTicker = (ctx, b) => { fitText(ctx, S.ticker, b, 1); ctx.fillText(S.ticker, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2 + 4); };
 const drawCoin = (ctx, b) => {
   const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, R = Math.min(b.y1 - b.y0, b.x1 - b.x0) * 0.46;
   ctx.lineWidth = R * 0.11; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
   ctx.lineWidth = R * 0.04; ctx.beginPath(); ctx.arc(cx, cy, R * 0.8, 0, 7); ctx.stroke();
   ctx.font = `900 ${R * 1.25}px Shoulders, Impact, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('$', cx, cy + R * 0.06);
-  // fee sparks flying into the coin
   for (let i = 0; i < 3; i++) { const a = -2.4 + i * 0.5; ctx.lineWidth = R * 0.05; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * R * 1.25, cy + Math.sin(a) * R * 1.25); ctx.lineTo(cx + Math.cos(a) * R * 1.6, cy + Math.sin(a) * R * 1.6); ctx.stroke(); }
 };
 const drawBallot = (ctx, b) => {
   const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, s = Math.min(b.y1 - b.y0, (b.x1 - b.x0) * 0.6) * 0.86;
-  const x = cx - s / 2, y = cy - s / 2, r = s * 0.12, lw = s * 0.07; ctx.lineWidth = lw;
+  const x = cx - s / 2, y = cy - s / 2, r = s * 0.12; ctx.lineWidth = s * 0.07;
   ctx.beginPath(); ctx.roundRect(x, y, s, s, r); ctx.stroke();
   ctx.lineWidth = s * 0.12; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath(); ctx.moveTo(x + s * 0.24, y + s * 0.53); ctx.lineTo(x + s * 0.43, y + s * 0.72); ctx.lineTo(x + s * 0.8, y + s * 0.3); ctx.stroke();
-  // tally marks either side
   ctx.lineWidth = s * 0.04;
   for (let side = -1; side <= 1; side += 2) for (let i = 0; i < 4; i++) { const tx = cx + side * (s * 0.75 + i * s * 0.1); if (tx < b.x0 || tx > b.x1) continue; ctx.beginPath(); ctx.moveTo(tx, cy - s * 0.25); ctx.lineTo(tx, cy + s * 0.25); ctx.stroke(); }
 };
@@ -151,14 +205,13 @@ const drawPlane = (ctx, b) => {
   const cx = (b.x0 + b.x1) / 2; const cy = (b.y0 + b.y1) / 2;
   const px = cx + u * 2.6, py = cy - u * 0.2;
   ctx.save(); ctx.translate(px, py); ctx.scale(u, u);
-  ctx.beginPath(); // fuselage (side view, nose right)
+  ctx.beginPath();
   ctx.moveTo(1.55, 0); ctx.quadraticCurveTo(1.5, -0.32, 0.9, -0.36); ctx.lineTo(-1.4, -0.16); ctx.lineTo(-1.95, -0.8); ctx.lineTo(-2.2, -0.8); ctx.lineTo(-2.05, 0.05);
   ctx.lineTo(-1.3, 0.14); ctx.lineTo(0.9, 0.26); ctx.quadraticCurveTo(1.5, 0.24, 1.55, 0); ctx.fill();
-  ctx.fillRect(-0.55, -0.5, 1.3, 0.16); // wing
-  ctx.fillRect(1.6, -0.55, 0.08, 1.1); // prop
+  ctx.fillRect(-0.55, -0.5, 1.3, 0.16);
+  ctx.fillRect(1.6, -0.55, 0.08, 1.1);
   ctx.lineWidth = 0.08; ctx.beginPath(); ctx.moveTo(0.2, 0.25); ctx.lineTo(0.35, 0.6); ctx.stroke(); ctx.beginPath(); ctx.arc(0.36, 0.66, 0.12, 0, 7); ctx.fill();
   ctx.restore();
-  // tow line and banner
   const bx1 = px - u * 2.4, bx0 = b.x0 + bw * 0.02; const by = py + u * 0.1;
   ctx.lineWidth = Math.max(2, u * 0.05); ctx.beginPath(); ctx.moveTo(px - u * 2.05, py); ctx.lineTo(bx1, by); ctx.stroke();
   const bwid = Math.max(u * 3, bx1 - bx0 - u * 0.4), bhgt = u * 1.1;
@@ -171,56 +224,91 @@ const drawPlane = (ctx, b) => {
   const tw = ctx.measureText(S.ticker).width; const fs = Math.min(bhgt * 0.72, (bhgt * 0.72) * (bwid * 0.8) / tw);
   ctx.font = `900 ${fs}px Shoulders, Impact, sans-serif`; ctx.fillText(S.ticker, bx1 - u * 0.4 - bwid / 2, by + 2);
 };
-const DRAW = [drawTicker, drawCoin, drawBallot, drawPlane];
-const NAMES = () => [S.ticker, 'the fee', 'the vote', 'the banner run'];
+const DRAW = [drawGrid, drawTicker, drawCoin, drawBallot, drawPlane];
+const NAMES = () => ['holding', S.ticker, 'the fee', 'the vote', 'the banner run'];
+const DIM = [0.45, 1, 1, 1, 1];
 
 function buildStart(b) {
   start = new Float32Array(N * 3);
+  const sc = (20 - ZF) / 20;
   for (let i = 0; i < N; i++) {
-    const x = (Math.random() - 0.5) * W * 0.95;
-    start[i * 3] = x * K; start[i * 3 + 1] = (H / 2 - b.yWater) * K + 0.05 + Math.random() * 0.15; start[i * 3 + 2] = -2 - Math.random() * 10;
+    start[i * 3] = (Math.random() - 0.5) * W * 0.95 * K * sc;
+    start[i * 3 + 1] = (H / 2 - b.yWater) * K * sc + 0.1 + Math.random() * 0.4;
+    start[i * 3 + 2] = ZF - Math.random() * 20;
   }
 }
 let built = false, lastRev = -1;
 function build(which) {
   const b = box();
-  waterY = (H / 2 - b.yWater) * K;
+  waterY = (H / 2 - b.yWater) * K * DS;
   mat.uniforms.uWaterY.value = matM.uniforms.uWaterY.value = waterY;
   if (!which) { F = DRAW.map((fn) => sample(fn, b)); buildStart(b); }
   else which.forEach((i) => (F[i] = sample(DRAW[i], b)));
   built = true;
 }
+
+/* headline layout: as wide as the frame allows, standing in the water, cropped by the bottom edge */
+function layoutWord() {
+  const d = 20 - ZH; const vh = 2 * d * TAN; const vw = vh * (W / H);
+  const s = Math.min((vw * (MOB ? 1.08 : 0.8)) / wordW, (vh * (MOB ? 0.3 : 0.46)) / wordH);
+  word.scale.setScalar(s);
+  word.position.z = ZH;
+  word.position.y = -vh / 2 - wordH * s * (MOB ? -0.06 : 0.1);
+}
 function resize() {
   W = hero.clientWidth; H = hero.clientHeight; K = VH / H;
-  const pr = Math.min(devicePixelRatio, isMob() ? 1.5 : 1.75);
+  const pr = Math.min(devicePixelRatio, MOB ? 1.5 : 2);
   renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
   camera.aspect = W / H; camera.updateProjectionMatrix();
-  const sz = Math.max(6, Math.min(12, (H / 900) * 9.5));
+  const sz = Math.max(6, Math.min(12, (H / 900) * 9.5)) * DS;
   mat.uniforms.uSize.value = matM.uniforms.uSize.value = sz;
   mat.uniforms.uPR.value = matM.uniforms.uPR.value = pr;
+  layoutWord();
+}
+
+/* ---------- the camera path: one keyframed move, Catmull-Rom between keys ---------- */
+const KEYS = [ // progress, position, look target
+  [0.00, [0, 0, 20], [0, 0, 0]],
+  [0.13, [0, -0.9, 13.5], [0, 0.4, ZF]],
+  [0.24, [0.4, 0.3, 6.5], [0, 0.8, ZF]],
+  [0.46, [-1.4, 0.7, 6.0], [0, 0.8, ZF]],
+  [0.68, [1.6, 0.4, 6.4], [0, 0.6, ZF]],
+  [0.86, [0.2, 0.9, 7.0], [0, 1.6, ZF]],
+  [1.00, [0, 2.4, 6.0], [0, 9, ZF]]
+];
+const cr = (a, b, c, d, t) => { const t2 = t * t, t3 = t2 * t; return 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3); };
+function camAt(p, outP, outL) {
+  let i = 0; while (i < KEYS.length - 2 && p > KEYS[i + 1][0]) i++;
+  const k0 = KEYS[Math.max(0, i - 1)], k1 = KEYS[i], k2 = KEYS[i + 1], k3 = KEYS[Math.min(KEYS.length - 1, i + 2)];
+  const t = Math.max(0, Math.min(1, (p - k1[0]) / (k2[0] - k1[0])));
+  for (let j = 0; j < 3; j++) { outP[j] = cr(k0[1][j], k1[1][j], k2[1][j], k3[1][j], t); outL[j] = cr(k0[2][j], k1[2][j], k2[2][j], k3[2][j], t); }
 }
 
 /* ---------- motion ---------- */
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const expoOut = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
 const clamp01 = (t) => Math.max(0, Math.min(1, t));
-function formOf(h) { // hero pin progress -> formation float
-  const k = [[0, 0.1, 0, 0], [0.1, 0.3, 0, 1], [0.3, 0.43, 1, 1], [0.43, 0.6, 1, 2], [0.6, 0.69, 2, 2], [0.69, 0.86, 2, 3], [0.86, 1.01, 3, 3]];
+function formOf(h) {
+  const k = [[0, 0.1, 0, 0], [0.1, 0.22, 0, 1], [0.22, 0.36, 1, 1], [0.36, 0.46, 1, 2], [0.46, 0.56, 2, 2], [0.56, 0.66, 2, 3], [0.66, 0.72, 3, 3], [0.72, 0.8, 3, 4], [0.8, 1.01, 4, 4]];
   for (const [a, z, f0, f1] of k) if (h >= a && h < z) return f0 + (f1 - f0) * ((h - a) / (z - a));
-  return 3;
+  return 4;
 }
-let form = 0, morph = null, mx = 0, my = 0;
+let form = 0, morph = null, mx = 0, my = 0, pSm = 0;
 addEventListener('pointermove', (e) => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; }, { passive: true });
+const cP = [0, 0, 20], cL = [0, 0, 0], look = new THREE.Vector3(), tmpV = new THREE.Vector3();
 
 function update(time) {
   const now = performance.now();
-  const tgt = formOf(S.hero);
-  form += (tgt - form) * 0.12;
+  pSm += (S.hero - pSm) * (S.reduce ? 1 : 0.14);
+  const tgt = S.reduce ? 0 : formOf(pSm);
+  form += (tgt - form) * (S.reduce ? 1 : 0.12);
   if (Math.abs(tgt - form) < 1e-4) form = tgt;
   const k = Math.min(NF - 2, Math.floor(form)); const lt = form - k;
   const A = F[k], B = F[k + 1];
   const intro = S.introAt ? (now - S.introAt) / 3000 : 0;
-  const exit = clamp01((S.hero - 0.94) / 0.06);
+  const exit = clamp01((pSm - 0.93) / 0.07);
   const mt = morph ? clamp01((now - morph.t0) / 1400) : 1;
+  const dA = DIM[k], dB = DIM[k + 1];
   let shown = 0;
   for (let i = 0; i < N; i++) {
     const d = seed[i];
@@ -230,47 +318,88 @@ function update(time) {
     let y = A.p[i3 + 1] + (B.p[i3 + 1] - A.p[i3 + 1]) * tt;
     let z = A.p[i3 + 2] + (B.p[i3 + 2] - A.p[i3 + 2]) * tt;
     const arc = Math.sin(tt * Math.PI);
-    z += arc * (2 + d * 3); y += arc * 0.5 * (d - 0.3);
-    let a = A.a[i] + (B.a[i] - A.a[i]) * tt;
-    if (morph && mt < 1) { const e = ease(clamp01((mt - d * 0.3) / 0.7)); x = morph.p[i3] + (x - morph.p[i3]) * e; y = morph.p[i3 + 1] + (y - morph.p[i3 + 1]) * e; z = morph.p[i3 + 2] + (z - morph.p[i3 + 2]) * e + Math.sin(e * Math.PI) * 2; a = morph.a[i] + (a - morph.a[i]) * e; }
-    // launch from the skyline
-    if (intro < 1.6 && !S.reduce) {
+    z += arc * (4 + d * 6); y += arc * 0.9 * (d - 0.3);
+    let a = A.a[i] * dA + (B.a[i] * dB - A.a[i] * dA) * tt;
+    if (morph && mt < 1) { const e = ease(clamp01((mt - d * 0.3) / 0.7)); x = morph.p[i3] + (x - morph.p[i3]) * e; y = morph.p[i3 + 1] + (y - morph.p[i3 + 1]) * e; z = morph.p[i3 + 2] + (z - morph.p[i3 + 2]) * e + Math.sin(e * Math.PI) * 4; a = morph.a[i] + (a - morph.a[i]) * e; }
+    if (intro < 1.6 && !S.reduce) { // take off from the waterfront
       const e = ease(clamp01((intro - d * 0.45) / 0.55));
       const sx = start[i3], sy = start[i3 + 1], sz = start[i3 + 2];
-      const ax = sx + (x - sx) * e, ay = sy + (y - sy) * e + Math.sin(e * Math.PI) * 0.8, az = sz + (z - sz) * e;
-      x = ax; y = ay; z = az; a *= clamp01(e * 3) * (S.introAt ? 1 : 0);
+      x = sx + (x - sx) * e; y = sy + (y - sy) * e + Math.sin(e * Math.PI) * 1.4; z = sz + (z - sz) * e;
+      a *= clamp01(e * 3) * (S.introAt ? 1 : 0);
     }
-    // hover drift
-    x += Math.sin(now * 0.0011 + d * 40) * 0.012; y += Math.cos(now * 0.0013 + d * 30) * 0.012;
-    if (exit > 0) { y += exit * exit * (4 + d * 8); a *= 1 - exit * 0.6; }
+    x += Math.sin(now * 0.0011 + d * 40) * 0.02; y += Math.cos(now * 0.0013 + d * 30) * 0.02;
+    if (exit > 0) { y += exit * exit * (8 + d * 16); a *= 1 - exit * 0.5; }
+    if (tier < 1 && (i & 1)) a = 0; // low tier: every other drone sits out
     pos[i3] = x; pos[i3 + 1] = y; pos[i3 + 2] = z; alpha[i] = a;
     if (a > 0.5) shown++;
   }
   geo.attributes.position.needsUpdate = true; geo.attributes.aA.needsUpdate = true;
-  if (hud) hud.textContent = `${shown.toLocaleString('en-US')} drones · forming ${NAMES()[Math.round(form)]}`;
-  camera.position.x += (mx * 0.9 - camera.position.x) * 0.04;
-  camera.position.y += (-my * 0.5 - camera.position.y) * 0.04;
-  camera.lookAt(0, 0, 0);
+  if (hud) hud.textContent = `${shown.toLocaleString('en-US')} drones · ${form < 0.5 ? 'holding over the bay' : 'forming ' + NAMES()[Math.round(form)]}`;
+
+  // letters rise out of the bay one by one (expo out), then hold still
+  const li = S.reduce ? 9 : intro * 3;
+  letters.forEach((l, i) => {
+    const e = expoOut(clamp01((li - 0.25 - i * 0.09) / 1.1));
+    l.position.y = (1 - e) * -wordH * 1.15;
+    l.rotation.x = (1 - e) * 0.5;
+  });
+
+  camAt(S.reduce ? 0 : pSm, cP, cL);
+  const par = MOB || S.reduce ? 0 : 1;
+  camera.position.set(cP[0] + mx * 0.8 * par, cP[1] - my * 0.4 * par, cP[2]);
+  look.set(cL[0], cL[1], cL[2]);
+  camera.lookAt(look);
+  camera.rotation.z += Math.sin(pSm * Math.PI * 2.2) * 0.02 * (1 - exit);
+  fleet.position.set(0, waterY + 10, ZF + 4);
+
+  // plate parallax: project the plate centre through the moving camera
+  if (plate && !S.reduce) {
+    camera.updateMatrixWorld();
+    tmpV.set(0, 0, ZP).project(camera);
+    const sc = (20 - ZP) / Math.max(1, camera.position.z - ZP);
+    plate.style.transform = `translate3d(${((tmpV.x * W) / 2).toFixed(1)}px, ${((-tmpV.y * H) / 2).toFixed(1)}px, 0) scale(${sc.toFixed(4)})`;
+  }
   mat.uniforms.uTime.value = matM.uniforms.uTime.value = time * 0.001;
+}
+
+/* RGB split only while scrolling fast: three colour-masked passes at slightly different zoom */
+let ca = 0, tier = 1;
+function render() {
+  const v = window.LENIS ? Math.abs(window.LENIS.velocity || 0) : 0;
+  const tgt = S.reduce || tier < 1 || MOB ? 0 : Math.min(1, Math.max(0, (v - 6) / 50));
+  ca += (tgt - ca) * (tgt > ca ? 0.25 : 0.08);
+  window.STUNT_FPS.ca = +ca.toFixed(3);
+  renderer.clear();
+  if (ca < 0.02) { renderer.render(scene, camera); return; }
+  const z0 = camera.zoom, amt = ca * 0.022;
+  const pass = (r, g, b, a, z) => { camera.zoom = z0 * z; camera.updateProjectionMatrix(); gl.colorMask(r, g, b, a); renderer.render(scene, camera); renderer.clearDepth(); };
+  pass(true, false, false, false, 1 + amt);
+  pass(false, true, false, true, 1);
+  pass(false, false, true, false, 1 - amt);
+  gl.colorMask(true, true, true, true); camera.zoom = z0; camera.updateProjectionMatrix();
 }
 
 let visible = true;
 new IntersectionObserver(([e]) => (visible = e.isIntersecting), { threshold: 0 }).observe(hero);
-let frames = 0, fpsT = performance.now();
-window.STUNT_FPS = { swarm: 0 };
+let frames = 0, fpsT = performance.now(), probe = [], lastT = 0, warm = 0;
+window.STUNT_FPS = Object.assign(window.STUNT_FPS || {}, { swarm: 0, tier: 1 });
 function loop(t) {
   requestAnimationFrame(loop);
-  if (!visible || !built) return;
+  if (!visible || !built || document.hidden) { lastT = 0; return; }
   if (S.reduce) {
-    if (S.tickerRev !== lastRev) { lastRev = S.tickerRev; build([0, 3]); update(0); renderer.render(scene, camera); }
+    if (S.tickerRev !== lastRev) { lastRev = S.tickerRev; build([1, 4]); update(0); renderer.clear(); renderer.render(scene, camera); }
     return;
   }
   if (S.tickerRev !== lastRev) {
-    if (lastRev !== -1) { morph = { p: pos.slice(), a: alpha.slice(), t0: performance.now() }; build([0, 3]); }
+    if (lastRev !== -1) { morph = { p: pos.slice(), a: alpha.slice(), t0: performance.now() }; build([1, 4]); }
     lastRev = S.tickerRev;
   }
+  // frame-time probe: a slow device drops half the fleet and the RGB split
+  warm++;
+  if (lastT && warm > 120 && probe.length < 90) { probe.push(t - lastT); if (probe.length === 90) { probe.sort((a, b) => a - b); if (probe[45] > 26) { tier = 0; window.STUNT_FPS.tier = 0; } } }
+  lastT = t;
   update(t);
-  renderer.render(scene, camera);
+  render();
   frames++; if (t - fpsT > 1000) { window.STUNT_FPS.swarm = frames; frames = 0; fpsT = t; }
 }
 
@@ -278,7 +407,10 @@ function loop(t) {
   resize();
   try { await document.fonts.load('900 100px Shoulders'); } catch (e) {}
   build(); lastRev = S.tickerRev;
-  if (S.reduce) { S.introAt = performance.now() - 99999; update(0); renderer.render(scene, camera); }
+  if (S.reduce) { S.introAt = performance.now() - 99999; form = 0; }
+  update(0); renderer.compile(scene, camera); renderer.clear(); renderer.render(scene, camera);
+  window.STAGE.glReady = true;
+  window.dispatchEvent(new Event('stunt:gl'));
   requestAnimationFrame(loop);
-  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { const w = hero.clientWidth; if (Math.abs(w - W) < 2 && Math.abs(hero.clientHeight - H) < 120) return; resize(); build(); if (S.reduce) { update(0); renderer.render(scene, camera); } }, 200); });
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { const w = hero.clientWidth; if (Math.abs(w - W) < 2 && Math.abs(hero.clientHeight - H) < 120) return; resize(); build(); if (S.reduce) { update(0); renderer.clear(); renderer.render(scene, camera); } }, 200); });
 })();

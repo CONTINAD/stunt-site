@@ -51,10 +51,11 @@
     STAGE.introAt = performance.now();
     gsap.set('.hero-copy', { autoAlpha: 1 });
     if (reduce) return;
-    const tl = gsap.timeline({ delay: 1.1 });
-    tl.from(split.lines, { yPercent: 115, duration: 1.15, ease: 'power4.out', stagger: 0.09 })
-      .from('.lede', { autoAlpha: 0, y: 18, duration: 0.8, ease: 'power3.out' }, '-=0.7')
-      .from('.hero-act .btn', { autoAlpha: 0, y: 14, duration: 0.6, ease: 'power3.out', stagger: 0.08 }, '-=0.55')
+    const tl = gsap.timeline({ delay: 0.5 });
+    tl.from('.hero-k', { autoAlpha: 0, y: 12, duration: 0.8, ease: 'expo.out' }, 0)
+      .from(split.lines, { yPercent: 115, duration: 1.1, ease: 'expo.out', stagger: 0.08 }, 0.05)
+      .from('.lede', { autoAlpha: 0, y: 18, duration: 0.8, ease: 'expo.out' }, '-=0.7')
+      .from('.hero-act .btn', { autoAlpha: 0, y: 14, duration: 0.6, ease: 'expo.out', stagger: 0.08 }, '-=0.55')
       .from('.hud', { autoAlpha: 0, duration: 0.8 }, '-=0.8');
   }
 
@@ -79,19 +80,35 @@
     lenis && lenis.stop();
     const n = $('.leader-n'); const sweep = $('.lsweep');
     const arc = (a) => { const r = 86, x = 100 + r * Math.sin(a), y = 100 - r * Math.cos(a); return `M100 100 L100 14 A86 86 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)} Z`; };
-    const o = { a: 0 };
-    const tl = gsap.timeline({ onComplete: () => endCold(false) });
-    [3, 2, 1].forEach((k, i) => {
-      tl.call(() => { n.textContent = k; }, null, i * 0.42)
-        .fromTo(o, { a: 0 }, { a: Math.PI * 2 - 0.001, duration: 0.42, ease: 'none', onUpdate: () => sweep.setAttribute('d', arc(o.a)) }, i * 0.42);
-    });
-    tl.to('.leader', { autoAlpha: 0, scale: 1.3, duration: 0.15 }, 1.26);
-    $$('.card').forEach((c, i) => {
-      const at = 1.4 + i * 0.95;
-      tl.fromTo(c, { autoAlpha: 0, scale: 1.08, filter: 'blur(8px)' }, { autoAlpha: 1, scale: 1, filter: 'blur(0px)', duration: 0.35, ease: 'power3.out' }, at)
-        .to(c, { autoAlpha: 0, scale: 0.97, duration: 0.25, ease: 'power2.in' }, at + 0.7);
-    });
-    const skip = () => { tl.kill(); endCold(true); };
+    // honest progress: the three type faces, the hero photo, and the compiled 3D scene
+    const parts = { fonts: 0, plate: 0, gl: 0 }; const wt = { fonts: 0.3, plate: 0.3, gl: 0.4 };
+    const real = () => Object.keys(parts).reduce((a, k) => a + parts[k] * wt[k], 0);
+    Promise.all(['900 100px Shoulders', 'italic 400 40px Serif', '500 16px Tight'].map((f) => document.fonts.load(f).catch(() => {}))).then(() => (parts.fonts = 1));
+    const pimg = $('.hero-plate img');
+    if (pimg.complete) parts.plate = 1; else { pimg.addEventListener('load', () => (parts.plate = 1)); pimg.addEventListener('error', () => (parts.plate = 1)); }
+    if (STAGE.glReady || document.documentElement.classList.contains('no-gl')) parts.gl = 1; else addEventListener('stunt:gl', () => (parts.gl = 1), { once: true });
+    const lt0 = performance.now(); let shown = 0, loaded = false, tl = null;
+    const tick = () => {
+      if (loaded) return;
+      const el = performance.now() - lt0;
+      const r = el > 3200 ? 1 : real(); // never hold anyone past 3.2s
+      shown += (r - shown) * 0.14; if (r - shown < 0.004) shown = r;
+      n.textContent = Math.round(shown * 100);
+      sweep.setAttribute('d', arc(Math.min(Math.PI * 2 - 0.001, shown * Math.PI * 2)));
+      if (shown >= 1 && el > 900) { loaded = true; play(); return; }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    function play() {
+      tl = gsap.timeline({ onComplete: () => endCold(false) });
+      tl.to('.leader', { autoAlpha: 0, scale: 1.25, duration: 0.25, ease: 'power2.in' }, 0.12);
+      $$('.card').forEach((c, i) => {
+        const at = 0.4 + i * 0.62;
+        tl.fromTo(c, { autoAlpha: 0, yPercent: 30, clipPath: 'inset(0 0 100% 0)' }, { autoAlpha: 1, yPercent: 0, clipPath: 'inset(0 0 0% 0)', duration: 0.5, ease: 'expo.out' }, at)
+          .to(c, { autoAlpha: 0, yPercent: -20, duration: 0.18, ease: 'power2.in' }, at + 0.46);
+      });
+    }
+    const skip = () => { loaded = true; tl && tl.kill(); endCold(true); };
     $('.cold-skip').addEventListener('click', skip);
     addEventListener('keydown', skip, { once: true });
     addEventListener('wheel', skip, { once: true, passive: true });
@@ -103,17 +120,17 @@
   if (!reduce) {
     const beats = $$('.beat');
     const htl = gsap.timeline({
-      scrollTrigger: { trigger: '#hero', start: 'top top', end: () => '+=' + innerHeight * (mobile() ? 2.4 : 3.2), pin: true, scrub: 0.8, anticipatePin: 1,
+      scrollTrigger: { trigger: '#hero', start: 'top top', end: () => '+=' + innerHeight * (mobile() ? 8 : 9.6), pin: true, scrub: 1, anticipatePin: 1,
         onUpdate: (s) => { STAGE.hero = s.progress; } }
     });
-    htl.to('.hero-copy', { autoAlpha: 0, y: -40, duration: 0.08, ease: 'power2.in' }, 0.04)
-      .to('.scrollcue', { autoAlpha: 0, duration: 0.04 }, 0)
-      .to('.hero-plate img', { scale: 1.14, duration: 1, ease: 'none' }, 0);
-    const spans = [[0.13, 0.38], [0.43, 0.64], [0.69, 0.97]];
+    htl.to('.hero-copy', { autoAlpha: 0, yPercent: -30, duration: 0.07, ease: 'power2.in' }, 0.015)
+      .to('.scrollcue', { autoAlpha: 0, duration: 0.03 }, 0);
+    // four chapters, equal share: fade in 20%, hold 60%, fade out 20%
+    const spans = [[0.14, 0.36], [0.36, 0.56], [0.56, 0.72], [0.72, 0.97]];
     beats.forEach((b, i) => {
-      const [a, z] = spans[i];
-      htl.fromTo(b, { autoAlpha: 0, y: 50, filter: 'blur(10px)' }, { autoAlpha: 1, y: 0, filter: 'blur(0px)', duration: 0.06, ease: 'power3.out' }, a);
-      if (i < 2) htl.to(b, { autoAlpha: 0, y: -30, filter: 'blur(8px)', duration: 0.05, ease: 'power2.in' }, z);
+      const [a, z] = spans[i]; const len = z - a;
+      htl.fromTo(b, { autoAlpha: 0, yPercent: 40, clipPath: 'inset(0 0 100% 0)' }, { autoAlpha: 1, yPercent: 0, clipPath: 'inset(0 0 0% 0)', duration: len * 0.2, ease: 'expo.out' }, a);
+      if (i < beats.length - 1) htl.to(b, { autoAlpha: 0, yPercent: -30, duration: len * 0.2, ease: 'power2.in' }, z - len * 0.2);
     });
     htl.to({}, { duration: 0.001 }, 1);
   } else {
@@ -127,7 +144,7 @@
       const tl = gsap.timeline({ scrollTrigger: { trigger: '#run', start: 'top top', end: () => '+=' + innerHeight * 1.8, pin: true, scrub: 0.6, anticipatePin: 1, onUpdate: (s) => { STAGE.run = s.progress; } } });
       tl.fromTo('.run-back span', { xPercent: 0 }, { xPercent: -45, ease: 'none', duration: 1 }, 0)
         .fromTo('.run-plate', { yPercent: 0, scale: 1.08 }, { yPercent: 4, scale: 1, ease: 'none', duration: 1 }, 0)
-        .from('.run-copy > *', { autoAlpha: 0, y: 40, stagger: 0.04, duration: 0.15, ease: 'power3.out' }, 0.08);
+        .from('.run-copy > *', { autoAlpha: 0, y: 40, stagger: 0.04, duration: 0.15, ease: 'expo.out' }, 0.08);
       return () => {};
     });
     mm.add('(max-width: 799px)', () => { STAGE.runAuto = true; });
@@ -136,8 +153,10 @@
   /* ---------- scene 3: vote ---------- */
   const posters = $('#posters');
   const voted = { id: null };
-  posters.innerHTML = D.stunts.map((s, i) => `
+  const reel = [...D.stunts].sort((a, b) => (a.cost || 1e9) - (b.cost || 1e9));
+  posters.innerHTML = reel.map((s, i) => `
     <article class="poster" data-id="${s.id}">
+      <div class="tl-mark"><i></i><span class="tl-n">${String(i + 1).padStart(2, '0')}</span><span class="tl-v">${s.cost ? 'Fund at ' + fmt(s.cost) : 'Quote only'}</span></div>
       <div class="poster-card">
         <img src="${s.img}" alt="Made-up key art: ${s.title.toLowerCase()}" loading="lazy" width="720" height="960">
         <span class="poster-rank">1</span>
@@ -186,7 +205,7 @@
       const c = p.querySelector('.poster-card');
       p.addEventListener('pointermove', (e) => {
         const r = c.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - 0.5; const y = (e.clientY - r.top) / r.height - 0.5;
-        c.style.transform = `rotateY(${x * 14}deg) rotateX(${-y * 12}deg) translateZ(10px)`;
+        c.style.transform = `skewX(var(--skew,0deg)) rotateY(${x * 14}deg) rotateX(${-y * 12}deg) translateZ(10px)`;
         c.style.setProperty('--px', `${-x * 14}px`); c.style.setProperty('--py', `${-y * 14}px`);
         c.style.setProperty('--gx', `${(x + 0.5) * 100}%`); c.style.setProperty('--gy', `${(y + 0.5) * 100}%`);
       });
@@ -209,9 +228,10 @@
     fund.now += Math.min(fee, Math.max(0.2, room * 0.02));
     paintFund();
     const line = document.createElement('span');
-    line.innerHTML = `<b>+$${fee.toFixed(2)}</b> into the fund · ${kinds[(Math.random() * 4) | 0]} of ${sol} SOL · just now`;
+    const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'; const pick = (n) => Array.from({ length: n }, () => B58[(Math.random() * 58) | 0]).join('');
+    line.innerHTML = `<img src="assets/img/avatar-${1 + ((Math.random() * 9) | 0)}.webp" alt="" width="18" height="18"><em>${pick(4)}…${pick(4)}</em> ${kinds[(Math.random() * 4) | 0]} ${sol} SOL · <b>+$${fee.toFixed(2)}</b> to the fund`;
     feed.prepend(line);
-    if (!reduce) gsap.from(line, { yPercent: -100, duration: 0.45, ease: 'power3.out' });
+    if (!reduce) gsap.from(line, { yPercent: -100, duration: 0.45, ease: 'expo.out' });
     while (feed.children.length > 2) feed.lastChild.remove();
   }, 1700);
   paintVotes();
@@ -219,9 +239,15 @@
   if (!reduce) {
     mm.add('(min-width: 800px)', () => {
       const dist = () => Math.max(0, posters.scrollWidth - innerWidth);
+      const cards = $$('.poster-card', posters);
+      const sk = { v: 0 }; const setSk = () => cards.forEach((c) => c.style.setProperty('--skew', sk.v.toFixed(2) + 'deg'));
       const tw = gsap.to(posters, { x: () => -dist(), ease: 'none',
-        scrollTrigger: { trigger: '#vote', start: 'top top', end: () => '+=' + Math.max(innerHeight * 0.6, dist()), pin: true, scrub: 0.6, invalidateOnRefresh: true, anticipatePin: 1 } });
-      gsap.from('.poster', { y: 120, rotate: (i) => (i % 2 ? 4 : -4), autoAlpha: 0, stagger: 0.08, duration: 1, ease: 'power3.out', scrollTrigger: { trigger: '#vote', start: 'top 70%', once: true } });
+        scrollTrigger: { trigger: '#vote', start: 'top top', end: () => '+=' + Math.max(innerHeight * 0.6, dist() * 1.2), pin: true, scrub: 1, invalidateOnRefresh: true, anticipatePin: 1,
+          onUpdate: (self) => {
+            const v = gsap.utils.clamp(-14, 14, self.getVelocity() / -300);
+            if (Math.abs(v) > Math.abs(sk.v)) { gsap.killTweensOf(sk); sk.v = v; setSk(); gsap.to(sk, { v: 0, duration: 0.8, ease: 'power3.out', onUpdate: setSk }); }
+          } } });
+      gsap.from('.poster', { y: 120, rotate: (i) => (i % 2 ? 4 : -4), autoAlpha: 0, stagger: 0.08, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '#vote', start: 'top 70%', once: true } });
       return () => tw.scrollTrigger && tw.scrollTrigger.kill();
     });
     mm.add('(max-width: 799px)', () => {
@@ -237,9 +263,20 @@
   const tm = $('#tm'); const pctEl = $('#pct'); const fill = $('#tankfill'); const items = $$('#checklist li'); const usd = $('#tankusd');
   const liftSec = $('#lift'); const ui = $('.lift-ui');
   let launched = false;
+  // text over the rising fuel turns ink; the countdown splits exactly at the fuel line
+  const sinkEls = $$('.lift-k, .lift-line, .checklist, .tank-num, .lift-ui .tminus');
+  const tmEl = $('.lift-ui .tminus');
+  function sink(pct) {
+    const r = liftSec.querySelector('.lift-pin').getBoundingClientRect();
+    const line = r.bottom - r.height * pct * 0.86 / 100;
+    sinkEls.forEach((el) => { const b = el.getBoundingClientRect(); el.classList.toggle('is-sunk', line < b.top + b.height / 2); });
+    const t = tmEl.getBoundingClientRect();
+    tmEl.style.setProperty('--fl', (((line - t.top) / t.height) * 100).toFixed(1) + '%');
+  }
   function setLift(p) {
     const pct = Math.min(100, (p / 0.8) * 100);
     fill.style.height = (pct * 0.86) + '%';
+    sink(pct);
     pctEl.textContent = Math.floor(pct);
     usd.textContent = `${fmt(3430 * pct / 100)} of $3,430`;
     tm.textContent = pct >= 100 ? '0' : String(Math.max(1, Math.ceil(10 - pct / 10)));
@@ -252,6 +289,7 @@
   }
   function ignite() {
     if (reduce) { gsap.set('#greenlit', { autoAlpha: 1 }); return; }
+    dispatchEvent(new Event('stunt:ignite'));
     fx.burst();
     gsap.timeline()
       .fromTo('#flash', { opacity: 1 }, { opacity: 0, duration: 1.1, ease: 'power2.out' })
@@ -315,6 +353,7 @@
       <div class="dossier-meta">
         <i class="clip" aria-hidden="true"></i>
         <h3>${c.title}</h3>
+        <p class="df-coin"><img src="${c.logo}" alt="" width="44" height="44" loading="lazy"><b>${c.coin.replace(' (made up)', '')}</b><span>example coin</span></p>
         <dl>
           <div><dt>COIN</dt><dd>${c.coin}</dd></div>
           <div><dt>FUND</dt><dd>${c.fund}</dd></div>
@@ -324,13 +363,13 @@
         </dl>
         <span class="stamp">Sample</span>
       </div>
-      <div class="compare" role="slider" tabindex="0" aria-label="Drag to compare previz and placeholder footage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+      <div class="compare" role="slider" tabindex="0" aria-label="Drag to compare the previz and an example render" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
         <img src="${c.previz}" alt="Previz render of ${c.title.toLowerCase()}" loading="lazy">
-        <img class="cmp-top" src="${c.footage}" alt="Made-up placeholder footage frame" loading="lazy">
+        <img class="cmp-top" src="${c.footage}" alt="Example render of ${c.title.toLowerCase()} for ${c.coin}" loading="lazy">
         <span class="cmp-lab cmp-lab--l">PREVIZ</span>
-        <span class="cmp-lab cmp-lab--r"><i class="rec"></i>FOOTAGE</span>
+        <span class="cmp-lab cmp-lab--r"><i class="rec"></i>THE SHOT</span>
         <span class="cmp-tc">TC ${c.tc}</span>
-        <span class="cmp-ph">Placeholder frame · made up · not real footage</span>
+        <span class="cmp-ph">Example render · not real footage</span>
         <span class="cmp-handle">${arrows}</span>
       </div>
     </article>`).join('');
@@ -373,9 +412,13 @@
     const c = parse(raw);
     if (!c) { msg.textContent = 'That doesn’t look like a pump.fun link, a mint address or a ticker.'; return; }
     const r = rng(hash(c.key));
+    const known = D.coins[c.key];
     const order = [...D.stunts].sort(() => r() - 0.5);
-    const next = order.find((s) => s.cost) || D.stunts[0];
-    const raised = next.cost * (0.18 + r() * 0.74);
+    const next = known ? D.stunts.find((s) => s.id === known.next) : (order.find((s) => s.cost) || D.stunts[0]);
+    if (known) { order.splice(order.indexOf(next), 1); order.unshift(next); }
+    const raised = known ? known.raised : next.cost * (0.18 + r() * 0.74);
+    const logo = known ? known.logo : D.standins[hash(c.key) % D.standins.length];
+    const art = known ? known.art : 'assets/img/scene-' + next.id + '.webp';
     const pct = raised / next.cost;
     const days = Math.max(1, Math.round((1 - pct) * (4 + r() * 18)));
     const w = order.slice(0, 4).map(() => 0.1 + r()); w.sort((a, b) => b - a); const tot = w.reduce((a, b) => a + b, 0);
@@ -383,7 +426,8 @@
     const fundShare = [60, 70, 75, 80][(r() * 4) | 0];
     const C = 2 * Math.PI * 64;
     out.innerHTML = `
-      <div class="cf-art"><img src="${next.img}" alt="" ><span class="cf-tag">Simulated file</span><p class="cf-tick">${c.ticker}</p></div>
+      <div class="cf-art"><img src="${art}" alt="" ><span class="cf-tag">${known ? 'Example coin · simulated' : 'Simulated file'}</span>
+        <div class="cf-id"><img class="cf-logo" src="${logo}" alt="${known ? known.name + ' logo' : 'Stand-in coin art'}" width="72" height="72"><div><p class="cf-tick">${c.ticker}</p><p class="cf-name">${known ? known.name + ' · mcap ' + known.mcap + ' · ' + known.holders + ' holders' : 'Stand-in art: the coin’s own image loads from pump.fun at launch'}</p></div></div></div>
       <div class="cf-body">
         <div class="ring"><svg viewBox="0 0 150 150"><circle class="rb" cx="75" cy="75" r="64"/><circle class="rf" cx="75" cy="75" r="64" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg><p><b>${Math.round(pct * 100)}%</b>funded</p></div>
         <div class="cf-rows">
@@ -399,7 +443,8 @@
       out.querySelector('.rf').style.strokeDashoffset = C * (1 - pct);
       $$('.cf-vote i', out).forEach((i) => i.style.setProperty('--w', i.dataset.w));
     }));
-    if (!reduce) gsap.from(out.children, { y: 30, autoAlpha: 0, stagger: 0.08, duration: 0.7, ease: 'power3.out' });
+    if (!reduce) gsap.from(out.children, { y: 30, autoAlpha: 0, stagger: 0.08, duration: 0.7, ease: 'expo.out' });
+    STAGE.mascot = known ? known.logo.replace('logo-', 'cut-') : null;
     STAGE.ticker = c.ticker.slice(0, 8); STAGE.tickerRev++;
     msg.textContent = `Simulated from ${c.mint ? 'the address' : 'the ticker'}: live coin data arrives at launch. The swarm and the banner up top now fly ${c.ticker}.`;
   }
@@ -409,7 +454,7 @@
   /* ---------- how: progress lines ---------- */
   if (!reduce) {
     $$('.step').forEach((s, i) => gsap.fromTo(s, { '--prog': '0%' }, { '--prog': '100%', ease: 'none', scrollTrigger: { trigger: '.steps', start: `top ${80 - i * 8}%`, end: `top ${50 - i * 8}%`, scrub: 0.5 } }));
-    gsap.from('.step-n', { yPercent: 40, autoAlpha: 0, stagger: 0.1, duration: 0.9, ease: 'power3.out', scrollTrigger: { trigger: '.steps', start: 'top 80%', once: true } });
+    gsap.from('.step-n', { yPercent: 40, autoAlpha: 0, stagger: 0.1, duration: 0.9, ease: 'expo.out', scrollTrigger: { trigger: '.steps', start: 'top 80%', once: true } });
     gsap.fromTo('.credits-roll', { y: 160 }, { y: 0, ease: 'none', scrollTrigger: { trigger: '.credits', start: 'top bottom', end: 'top 20%', scrub: 0.5 } });
     gsap.fromTo('.wordmark', { yPercent: 30, letterSpacing: '0.12em' }, { yPercent: 0, letterSpacing: '-0.01em', ease: 'none', scrollTrigger: { trigger: '.credits', start: 'top 60%', end: 'bottom bottom', scrub: 0.5 } });
   }
@@ -421,10 +466,11 @@
     const play = (sec) => {
       if (cur === sec) return; cur = sec;
       sn.textContent = sec.dataset.scene; stt.textContent = sec.dataset.title;
+      dispatchEvent(new Event('stunt:slate'));
       gsap.killTweensOf([slate, clap]);
       gsap.timeline()
         .set(slate, { visibility: 'visible' })
-        .fromTo(slate, { xPercent: 130, rotate: 6 }, { xPercent: 0, rotate: 0, duration: 0.5, ease: 'power4.out' })
+        .fromTo(slate, { xPercent: 130, rotate: 6 }, { xPercent: 0, rotate: 0, duration: 0.5, ease: 'expo.out' })
         .fromTo(clap, { rotate: -24 }, { rotate: 0, duration: 0.16, ease: 'power4.in' }, 0.42)
         .fromTo(slate, { y: 0 }, { y: 3, duration: 0.05, yoyo: true, repeat: 1 }, 0.58)
         .to(slate, { xPercent: 130, duration: 0.45, ease: 'power3.in' }, 1.9)

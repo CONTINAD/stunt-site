@@ -13,7 +13,8 @@
 <link rel="preload" href="assets/fonts/bigshouldersdisplay-900-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/img/hero-skyline.webp" as="image">
 <link rel="stylesheet" href="vendor/lenis.css">
-<link rel="stylesheet" href="css/stunt.css?v=7">
+<link rel="stylesheet" href="css/stunt.css?v=9">
+<script>try{if(sessionStorage.getItem("stunt-cold")||/[?&]nocold/.test(location.search)||matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("cold-seen")}catch(e){}</script>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
@@ -33,7 +34,7 @@
       <path class="lsweep" d="M100 100 L100 14 A86 86 0 0 1 100 14 Z"/>
       <line x1="0" y1="100" x2="200" y2="100" class="lx"/><line x1="100" y1="0" x2="100" y2="200" class="lx"/>
     </svg>
-    <span class="leader-n">3</span>
+    <span class="leader-n">0</span><span class="leader-l">Loading the shot</span>
   </div>
   <p class="card" data-i="0">Every trade pays a fee.</p>
   <p class="card" data-i="1">Most fees just disappear.</p>
@@ -57,6 +58,7 @@
     <a href="#how">How it works</a>
     <a href="#faq">FAQ</a>
   </nav>
+  <button class="snd" id="snd" type="button" aria-pressed="false" aria-label="Toggle sound"><span class="snd-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="snd-l">Sound off</span></button>
   <button class="preview" type="button" aria-describedby="preview-tip">Preview<span class="preview-tip" id="preview-tip" role="tooltip">Simulated data. No coin is live and no stunt has been booked. Vendor prices are real list prices, checked Dec 2026.</span></button>
   <a class="btn btn--gold nav-cta" href="launch.html">Launch a coin</a>
 </header>
@@ -71,23 +73,24 @@
     <span class="hud-tl">Reel 01 <b>Cold open</b></span>
     <span class="hud-tr"><i class="rec"></i><span id="tc">00:00:00:00</span></span>
     <span class="hud-bl" id="dronecount">0 drones in formation</span>
+    <span class="hud-hint">Move through the smoke: a render of the night it flies</span>
     <span class="hud-br"><span id="scene-n">Scene 1</span> of 6</span>
     <i class="hud-c hud-c--tl"></i><i class="hud-c hud-c--tr"></i><i class="hud-c hud-c--bl"></i><i class="hud-c hud-c--br"></i>
   </div>
   <div class="hero-copy" id="hero-copy">
+    <p class="hero-k">A pump.fun launchpad · creator fees buy the stunt</p>
     <h1 class="h1"><span class="h1-a">Put your coin</span> <em class="h1-b">in the sky.</em></h1>
-    <div class="hero-side">
-      <p class="lede">Your coin's creator fees fill a stunt fund. Holders vote on the stunt. When the fund is full, it happens, on camera.</p>
-      <div class="hero-act">
-        <a class="btn btn--gold" href="launch.html">Launch a coin</a>
-        <a class="btn btn--ghost" href="#vote" data-scroll>See the stunts</a>
-      </div>
+    <p class="lede">Trades fill a stunt fund. Holders vote. When it's full, it flies, on camera.</p>
+    <div class="hero-act">
+      <a class="btn btn--gold" href="launch.html">Launch a coin</a>
+      <a class="btn btn--ghost" href="#vote" data-scroll>See the stunts</a>
     </div>
   </div>
   <div class="beats" aria-live="polite">
-    <p class="beat" data-b="1"><span class="beat-k">01</span>Every trade on your coin pays a <b>creator fee.</b></p>
-    <p class="beat" data-b="2"><span class="beat-k">02</span>The fee fills a fund. Holders <b>vote on the stunt.</b></p>
-    <p class="beat" data-b="3"><span class="beat-k">03</span>Fund full, stunt booked. <b>A real plane. A real sky.</b></p>
+    <p class="beat" data-b="1"><span class="beat-k">01 · The coin</span>Your ticker, <b>4,200 drones wide.</b></p>
+    <p class="beat" data-b="2"><span class="beat-k">02 · The fee</span>Every trade pays <b>into the fund.</b></p>
+    <p class="beat" data-b="3"><span class="beat-k">03 · The vote</span>Holders <b>pick the stunt.</b></p>
+    <p class="beat" data-b="4"><span class="beat-k">04 · The shot</span>Fund full. <b>A real plane, a real sky.</b></p>
   </div>
   <div class="scrollcue" aria-hidden="true"><span>Scroll</span><i></i></div>
 </section>
@@ -115,7 +118,7 @@
   <div class="vote-pin">
     <div class="vote-head">
       <div>
-        <p class="kicker">Now showing · $STUNT</p>
+        <p class="kicker">The menu · posters show example coins</p>
         <h2 class="h2">Pick the stunt. <em>Fill the tank.</em></h2>
       </div>
       <div class="meter" id="meter">
@@ -127,7 +130,9 @@
         <div class="meter-feed" id="feed"><span>Waiting for trades…</span></div>
       </div>
     </div>
-    <div class="posters" id="posters"></div>
+    <div class="reel">
+      <div class="posters" id="posters"></div>
+    </div>
   </div>
 </section>
 
@@ -179,7 +184,7 @@
       <input id="coin" name="coin" placeholder="pump.fun link, mint or $TICKER" spellcheck="false">
       <button class="btn btn--gold" type="submit">Open the file</button>
     </form>
-    <div class="paste-try"><span>Try</span><button type="button" data-t="$GOOSE">$GOOSE</button><button type="button" data-t="$MOTH">$MOTH</button><button type="button" data-t="$LOBSTA">$LOBSTA</button></div>
+    <div class="paste-try"><span>Try</span><button type="button" data-t="$GOOSE"><img src="assets/img/logo-goose.webp" alt="" width="22" height="22">$GOOSE</button><button type="button" data-t="$MOTH"><img src="assets/img/logo-moth.webp" alt="" width="22" height="22">$MOTH</button><button type="button" data-t="$LOBSTA"><img src="assets/img/logo-lobster.webp" alt="" width="22" height="22">$LOBSTA</button></div>
     <p class="paste-msg" id="pastemsg" role="status"></p>
   </div>
   <article class="coinfile" id="coinfile" aria-live="polite"></article>
@@ -239,9 +244,10 @@
 <script src="vendor/ScrollTrigger.min.js"></script>
 <script src="vendor/SplitText.min.js"></script>
 <script src="vendor/lenis.min.js"></script>
-<script src="js/data.js?v=7"></script>
-<script src="js/main.js?v=7"></script>
-<script type="module" src="js/swarm.js?v=7"></script>
-<script type="module" src="js/run.js?v=7"></script>
+<script src="js/data.js?v=9"></script>
+<script src="js/main.js?v=9"></script>
+<script type="module" src="js/swarm.js?v=9"></script>
+<script type="module" src="js/run.js?v=9"></script>
+<script src="js/wow.js?v=9" defer></script>
 </body>
 </html>
