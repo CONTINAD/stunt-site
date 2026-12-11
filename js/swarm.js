@@ -93,8 +93,15 @@ scene.add(ptsM, pts);
 /* ---------- the headline: real extruded type from Big Shoulders 900 outlines ---------- */
 const word = new THREE.Group(); scene.add(word);
 const letters = [];
-const capMat = new THREE.MeshStandardMaterial({ color: 0xffc23d, metalness: 0.78, roughness: 0.34, envMapIntensity: 1.1 });
-const sideMat = new THREE.MeshStandardMaterial({ color: 0x1a1712, metalness: 0.9, roughness: 0.28, envMapIntensity: 1.5 });
+renderer.localClippingEnabled = true;
+const above = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), below = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+const gold = { color: 0xffc865, metalness: 1, roughness: 0.16, clearcoat: 0.7, clearcoatRoughness: 0.12, envMapIntensity: 1.6 };
+const capMat = new THREE.MeshPhysicalMaterial({ ...gold, clippingPlanes: [above] });
+const sideMat = new THREE.MeshPhysicalMaterial({ ...gold, color: 0xe9a93c, roughness: 0.22, clippingPlanes: [above] });
+// the reflection: same letters, mirrored under the waterline, dimmed and clipped to the water
+const rCap = new THREE.MeshPhysicalMaterial({ ...gold, transparent: true, opacity: 0.42, depthWrite: false, clippingPlanes: [below] });
+const rSide = new THREE.MeshPhysicalMaterial({ ...gold, color: 0xe9a93c, transparent: true, opacity: 0.42, depthWrite: false, clippingPlanes: [below] });
+const mirror = []; const reflGroup = new THREE.Group(); reflGroup.scale.y = -1;
 let wordW = 1; const wordH = 1620;
 (function buildWord() {
   let x = 0; const track = -30;
@@ -108,20 +115,35 @@ let wordW = 1; const wordH = 1620;
     geoL.translate(-g.a / 2, 0, -300);
     const m = new THREE.Mesh(geoL, [capMat, sideMat]);
     const piv = new THREE.Group(); piv.add(m); piv.position.x = x + g.a / 2;
-    word.add(piv); letters.push(piv); x += g.a + track;
+    word.add(piv); letters.push(piv);
+    const rp = new THREE.Group(); rp.add(new THREE.Mesh(geoL, [rCap, rSide])); rp.position.x = piv.position.x; reflGroup.add(rp); mirror.push(rp);
+    x += g.a + track;
   }
   wordW = x - track;
   letters.forEach((l) => { l.position.x -= wordW / 2; });
+  mirror.forEach((l) => { l.position.x -= wordW / 2; });
+  word.add(reflGroup);
 })();
-const hemi = new THREE.HemisphereLight(0x8aa0d8, 0x1a0e06, 0.7); scene.add(hemi);
-const key = new THREE.DirectionalLight(0xffe6c0, 2.2); key.position.set(-6, 10, 30); scene.add(key);
-const rim = new THREE.DirectionalLight(0xff8a3c, 3.0); rim.position.set(8, 3, -40); scene.add(rim);
+const hemi = new THREE.HemisphereLight(0x9ab0e8, 0x2a1406, 0.5); scene.add(hemi);
+const key = new THREE.DirectionalLight(0xfff0d8, 2.6); key.position.set(-8, 14, 30); scene.add(key);
+const rim = new THREE.DirectionalLight(0xff7a2a, 5.5); rim.position.set(10, 6, -30); scene.add(rim);
+const rim2 = new THREE.DirectionalLight(0x6f9cff, 2.2); rim2.position.set(-12, 4, -20); scene.add(rim2);
 const fleet = new THREE.PointLight(0xfff1da, 60, 60, 1.6); fleet.position.set(0, 6, 0); scene.add(fleet);
-new THREE.TextureLoader().load('assets/img/hero-skyline.webp', (t) => {
-  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+/* environment: a painted dusk panorama (bright horizon, city lights, a few long soft light strips) so the gold has
+   something to reflect; a plain night photo turns polished gold into brown plastic */
+(function env() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, '#060a16'); g.addColorStop(0.36, '#1c2a52'); g.addColorStop(0.47, '#ff9b48'); g.addColorStop(0.5, '#ffd9a0');
+  g.addColorStop(0.53, '#3a2418'); g.addColorStop(1, '#05070d');
+  x.fillStyle = g; x.fillRect(0, 0, 1024, 512);
+  for (let i = 0; i < 900; i++) { const px = Math.random() * 1024, py = 236 + Math.random() * 22; x.fillStyle = `rgba(255,${190 + Math.random() * 60 | 0},${120 + Math.random() * 90 | 0},${0.5 + Math.random() * 0.5})`; x.fillRect(px, py, 1 + Math.random() * 2, 1 + Math.random() * 2); }
+  x.fillStyle = 'rgba(255,240,215,.95)';
+  [[60, 120, 140, 26], [330, 90, 220, 30], [610, 130, 120, 22], [820, 100, 170, 28], [430, 300, 200, 12]].forEach(([a, b, w, h]) => { x.filter = 'blur(6px)'; x.fillRect(a, b, w, h); });
+  x.filter = 'none';
+  const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; t.dispose(); pm.dispose();
-  if (S.reduce) { renderer.clear(); renderer.render(scene, camera); }
-});
+})();
 
 /* ---------- formations, sampled from 2D drawings on a hex grid (like a real show) ---------- */
 const NF = 5;
@@ -142,6 +164,7 @@ function sample(draw, b) {
   octx.clearRect(0, 0, W, H); octx.fillStyle = '#fff'; octx.strokeStyle = '#fff';
   draw(octx, b);
   const d = octx.getImageData(0, 0, cw, ch).data;
+  if (draw.lines) for (let i = 0; i < d.length; i += 4) { const dark = d[i + 3] > 128 && d[i] + d[i + 1] + d[i + 2] < 300; d[i + 3] = dark ? 255 : 0; }
   let area = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) area++;
   let step = Math.max(1.2, Math.sqrt(area / N) * 0.98);
   let lit = [];
@@ -175,14 +198,18 @@ function fitText(ctx, txt, b, maxH) {
   return fs;
 }
 /* 0: the parked fleet, a dim lattice just above the skyline, as the rest camera sees it */
-const drawGrid = (ctx, b) => {
+const mascotImg = new Image(); mascotImg.src = 'assets/img/cut-goose.webp';
+const drawGrid = (ctx, b) => { // formation 0: a holder's mascot, outlined in drones, top right of the sky
   const sc = (CHZ - ZF) / (20 - ZF);
   const toS = (xs, ys) => [W / 2 + (xs - W / 2) / sc, H / 2 + (ys - H / 2) / sc];
-  const yb = b.ySky + H * (MOB ? 0.0 : 0.035);
-  const [x0, y0] = toS(W * (MOB ? 0.08 : 0.2), yb - H * (MOB ? 0.05 : 0.045));
-  const [x1, y1] = toS(W * (MOB ? 0.92 : 0.8), yb);
-  ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  const [x0, y0] = toS(W * (MOB ? 0.18 : 0.6), H * (MOB ? 0.3 : 0.1));
+  const [x1, y1] = toS(W * (MOB ? 0.82 : 0.9), H * (MOB ? 0.48 : 0.39));
+  if (!mascotImg.naturalWidth) { ctx.fillRect(x0, y0, x1 - x0, 4); return; }
+  const r = Math.min((x1 - x0) / mascotImg.naturalWidth, (y1 - y0) / mascotImg.naturalHeight);
+  const w = mascotImg.naturalWidth * r, h = mascotImg.naturalHeight * r;
+  ctx.drawImage(mascotImg, (x0 + x1 - w) / 2, (y0 + y1 - h) / 2, w, h);
 };
+drawGrid.lines = true;
 const drawTicker = (ctx, b) => { fitText(ctx, S.ticker, b, 1); ctx.fillText(S.ticker, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2 + 4); };
 const drawCoin = (ctx, b) => {
   const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, R = Math.min(b.y1 - b.y0, b.x1 - b.x0) * 0.46;
@@ -225,8 +252,8 @@ const drawPlane = (ctx, b) => {
   ctx.font = `900 ${fs}px Shoulders, Impact, sans-serif`; ctx.fillText(S.ticker, bx1 - u * 0.4 - bwid / 2, by + 2);
 };
 const DRAW = [drawGrid, drawTicker, drawCoin, drawBallot, drawPlane];
-const NAMES = () => ['holding', S.ticker, 'the fee', 'the vote', 'the banner run'];
-const DIM = [0.45, 1, 1, 1, 1];
+const NAMES = () => ['a holder mascot', S.ticker, 'the fee', 'the vote', 'the banner run'];
+const DIM = [1, 1, 1, 1, 1];
 
 function buildStart(b) {
   start = new Float32Array(N * 3);
@@ -250,10 +277,12 @@ function build(which) {
 /* headline layout: as wide as the frame allows, standing in the water, cropped by the bottom edge */
 function layoutWord() {
   const d = 20 - ZH; const vh = 2 * d * TAN; const vw = vh * (W / H);
-  const s = Math.min((vw * (MOB ? 1.08 : 0.8)) / wordW, (vh * (MOB ? 0.3 : 0.46)) / wordH);
+  const s = Math.min((vw * (MOB ? 0.94 : 0.74)) / wordW, (vh * (MOB ? 0.2 : 0.36)) / wordH);
   word.scale.setScalar(s);
   word.position.z = ZH;
-  word.position.y = -vh / 2 - wordH * s * (MOB ? -0.06 : 0.1);
+  const base = vh / 2 - vh * (MOB ? 0.74 : 0.8); // waterline the letters stand on (screen 80% down)
+  word.position.y = base;
+  above.constant = -base; below.constant = base;
 }
 function resize() {
   W = hero.clientWidth; H = hero.clientHeight; K = VH / H;
@@ -269,8 +298,8 @@ function resize() {
 /* ---------- the camera path: one keyframed move, Catmull-Rom between keys ---------- */
 const KEYS = [ // progress, position, look target
   [0.00, [0, 0, 20], [0, 0, 0]],
-  [0.13, [0, -0.9, 13.5], [0, 0.4, ZF]],
-  [0.24, [0.4, 0.3, 6.5], [0, 0.8, ZF]],
+  [0.13, [0, 0.9, 13.0], [0, 0.5, ZF]],
+  [0.24, [0, 0.8, 6.5], [0, 0.8, ZF]],
   [0.46, [-1.4, 0.7, 6.0], [0, 0.8, ZF]],
   [0.68, [1.6, 0.4, 6.4], [0, 0.6, ZF]],
   [0.86, [0.2, 0.9, 7.0], [0, 1.6, ZF]],
@@ -334,7 +363,7 @@ function update(time) {
     if (a > 0.5) shown++;
   }
   geo.attributes.position.needsUpdate = true; geo.attributes.aA.needsUpdate = true;
-  if (hud) hud.textContent = `${shown.toLocaleString('en-US')} drones · ${form < 0.5 ? 'holding over the bay' : 'forming ' + NAMES()[Math.round(form)]}`;
+  if (hud) hud.textContent = `${shown.toLocaleString('en-US')} drones · forming ${NAMES()[Math.round(form)]}`;
 
   // letters rise out of the bay one by one (expo out), then hold still
   const li = S.reduce ? 9 : intro * 3;
@@ -342,6 +371,7 @@ function update(time) {
     const e = expoOut(clamp01((li - 0.25 - i * 0.09) / 1.1));
     l.position.y = (1 - e) * -wordH * 1.15;
     l.rotation.x = (1 - e) * 0.5;
+    mirror[i].position.y = l.position.y; mirror[i].rotation.x = l.rotation.x;
   });
 
   camAt(S.reduce ? 0 : pSm, cP, cL);
@@ -405,7 +435,7 @@ function loop(t) {
 
 (async () => {
   resize();
-  try { await document.fonts.load('900 100px Shoulders'); } catch (e) {}
+  try { await Promise.all([document.fonts.load('900 100px Shoulders'), mascotImg.decode()]); } catch (e) {}
   build(); lastRev = S.tickerRev;
   if (S.reduce) { S.introAt = performance.now() - 99999; form = 0; }
   update(0); renderer.compile(scene, camera); renderer.clear(); renderer.render(scene, camera);

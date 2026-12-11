@@ -446,3 +446,12 @@ em{font-family:var(--f-s);font-style:italic;font-weight:400;letter-spacing:0;tex
 .meter-feed span{display:flex;align-items:center;gap:6px}
 .meter-feed img{width:18px;height:18px;border-radius:50%;object-fit:cover;flex:none}
 .meter-feed em{font:500 12px/1 var(--f-t);font-style:normal;color:var(--cream)}
+
+/* v11 hero: headline + one button, top left; the sky and the gold do the rest */
+.hero-copy{left:44px;top:calc(var(--nav-h) + 9vh);transform:none;width:auto;max-width:46vw;text-align:left;align-items:flex-start}
+.hero-copy .h1{font-size:clamp(52px,6.6vw,124px)}
+.hero-act{justify-content:flex-start;margin-top:30px}
+@media (max-width:799px){.hero-copy{left:20px;right:20px;max-width:none;top:calc(var(--nav-h) + 40px)}.hero-act{margin-top:20px}}
+
+.hero-shade{background:linear-gradient(180deg,var(--shade-2) 0%,var(--shade-1) 20%,transparent 48%,transparent 86%,var(--shade-1) 100%)}
+@media (max-width:799px){.hero .hud-bl{display:none!important}.hero-copy{top:calc(var(--nav-h) + 56px)}}

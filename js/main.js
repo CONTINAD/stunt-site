@@ -52,9 +52,7 @@
     gsap.set('.hero-copy', { autoAlpha: 1 });
     if (reduce) return;
     const tl = gsap.timeline({ delay: 0.5 });
-    tl.from('.hero-k', { autoAlpha: 0, y: 12, duration: 0.8, ease: 'expo.out' }, 0)
-      .from(split.lines, { yPercent: 115, duration: 1.1, ease: 'expo.out', stagger: 0.08 }, 0.05)
-      .from('.lede', { autoAlpha: 0, y: 18, duration: 0.8, ease: 'expo.out' }, '-=0.7')
+    tl.from(split.lines, { yPercent: 115, duration: 1.1, ease: 'expo.out', stagger: 0.08 }, 0.05)
       .from('.hero-act .btn', { autoAlpha: 0, y: 14, duration: 0.6, ease: 'expo.out', stagger: 0.08 }, '-=0.55')
       .from('.hud', { autoAlpha: 0, duration: 0.8 }, '-=0.8');
   }
