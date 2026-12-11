@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launch a coin · STUNT</title>
+<meta name="theme-color" content="#05070d">
+<link rel="stylesheet" href="css/stunt.css?v=6">
+<link rel="stylesheet" href="css/launch.css?v=6">
+</head>
+<body class="lp">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="grainf"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .9 0"/></filter></svg>
+<div class="grain" aria-hidden="true"></div>
+<header class="nav is-stuck">
+  <a class="brand" href="index.html" aria-label="STUNT home">
+    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 13h26v15H3z"/><path class="clap" d="M3 7.5 27.6 3l1 5.4L4 13z"/><path class="stripe" d="m7.5 6.7 3.6 4.9M13.9 5.5l3.6 4.9M20.3 4.4l3.6 4.9"/></svg>
+    <span>STUNT</span>
+  </a>
+  <button class="preview" type="button" aria-describedby="preview-tip">Preview<span class="preview-tip" id="preview-tip" role="tooltip">Launch isn't live. Nothing here creates a token, signs a transaction or moves money.</span></button>
+  <a class="btn btn--ghost nav-cta" href="index.html">Back</a>
+</header>
+
+<main class="lp-main">
+  <aside class="lp-side">
+    <p class="kicker">Launch a coin</p>
+    <h1 class="h2">Write the <em>call sheet.</em></h1>
+    <ol class="lp-steps" id="steps">
+      <li class="on"><b>1</b>The coin</li>
+      <li><b>2</b>Stunt menu</li>
+      <li><b>3</b>Fee split</li>
+      <li><b>4</b>Review</li>
+    </ol>
+  </aside>
+
+  <form class="lp-form" id="lp" novalidate>
+    <!-- 1 -->
+    <fieldset class="lp-pane on" data-step="1">
+      <legend>The coin</legend>
+      <label>Name<input name="name" maxlength="32" placeholder="Goose Air Force" required></label>
+      <label>Ticker<input name="ticker" maxlength="8" placeholder="GOOSE" required></label>
+      <label>One line about it<input name="desc" maxlength="80" placeholder="A goose that wants to see its name in the sky"></label>
+      <p class="lp-hint">Launches on pump.fun's bonding curve. STUNT only sets up the fee split and the stunt page.</p>
+    </fieldset>
+    <!-- 2 -->
+    <fieldset class="lp-pane" data-step="2">
+      <legend>Stunt menu</legend>
+      <p class="lp-hint">Holders can only vote on what you put on the menu. Prices are public list prices, checked Dec 2026.</p>
+      <div class="menu" id="menu"></div>
+    </fieldset>
+    <!-- 3 -->
+    <fieldset class="lp-pane" data-step="3">
+      <legend>Fee split</legend>
+      <p class="lp-hint">pump.fun splits creator fees across up to 10 wallets, in shares that total 100%. Once set, the split locks. STUNT takes a fixed 5%, which buys back $STUNT.</p>
+      <div class="split">
+        <div class="split-bar" id="splitbar"></div>
+        <label class="split-row"><span>Stunt fund</span><input type="range" min="20" max="90" value="70" id="sf"><b id="sfv">70%</b></label>
+        <div class="split-row split-row--fixed"><span>Creator</span><b id="crv">25%</b></div>
+        <div class="split-row split-row--fixed"><span>STUNT platform</span><b>5%</b></div>
+        <p class="lp-hint">At 70%, a coin doing $100k a day in volume at a 0.95% creator fee would put about <b id="est">$665</b> a day into the stunt fund. Your volume will differ.</p>
+      </div>
+    </fieldset>
+    <!-- 4 -->
+    <fieldset class="lp-pane" data-step="4">
+      <legend>Review</legend>
+      <div class="review" id="review"></div>
+      <div class="stub"><b>Launch isn't live yet.</b> This preview doesn't create a token, sign anything or touch a wallet. When it goes live, this button hands you to pump.fun with the split filled in.</div>
+    </fieldset>
+    <div class="lp-nav">
+      <button class="btn btn--ghost" type="button" id="back" disabled>Back</button>
+      <button class="btn btn--gold" type="button" id="next">Next</button>
+    </div>
+  </form>
+</main>
+<script src="js/data.js?v=6"></script>
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+  let step = 1; const form = $('#lp');
+  $('#menu').innerHTML = STUNT.stunts.map((s, i) => `<label class="mitem"><input type="checkbox" name="menu" value="${s.id}" ${i < 4 ? 'checked' : ''}><img src="${s.img}" alt=""><span><b>${s.title}</b><i>${s.costLabel}</i></span></label>`).join('');
+  const sf = $('#sf');
+  const paint = () => { const v = +sf.value; $('#sfv').textContent = v + '%'; $('#crv').textContent = (95 - v) + '%';
+    $('#splitbar').innerHTML = `<i style="flex:${v}" class="s1">Stunt fund</i><i style="flex:${95 - v}" class="s2">Creator</i><i style="flex:5" class="s3"></i>`;
+    $('#est').textContent = '$' + Math.round(100000 * 0.0095 * v / 100).toLocaleString('en-US'); };
+  sf.addEventListener('input', paint); paint();
+  function show() {
+    $$('.lp-pane').forEach((p) => p.classList.toggle('on', +p.dataset.step === step));
+    $$('#steps li').forEach((l, i) => { l.classList.toggle('on', i + 1 === step); l.classList.toggle('done', i + 1 < step); });
+    $('#back').disabled = step === 1;
+    $('#next').textContent = step === 4 ? 'Launch (not live)' : 'Next';
+    $('#next').disabled = false;
+    if (step === 4) {
+      const d = new FormData(form); const menu = d.getAll('menu').map((id) => STUNT.stunts.find((s) => s.id === id).title);
+      $('#review').innerHTML = `<p><span>Coin</span><b>${(d.get('name') || 'Untitled').replace(/</g, '')} · $${(d.get('ticker') || 'TICKER').toUpperCase().replace(/[^A-Z0-9]/g, '')}</b></p>
+        <p><span>Stunt menu</span><b>${menu.join(', ') || 'Nothing picked'}</b></p>
+        <p><span>Fee split</span><b>Stunt fund ${sf.value}% · Creator ${95 - sf.value}% · STUNT 5%</b></p>
+        <p><span>Fund wallet</span><b>New 2-of-3 multisig (created at launch)</b></p>`;
+    }
+  }
+  $('#next').addEventListener('click', () => {
+    if (step === 1) { const t = form.ticker.value.trim(), n = form.name.value.trim(); if (!t || !n) { (n ? form.ticker : form.name).focus(); form.classList.add('tried'); return; } }
+    if (step === 2 && !$$('#menu input:checked').length) return;
+    if (step < 4) { step++; show(); } else { $('.stub').classList.add('pulse'); setTimeout(() => $('.stub').classList.remove('pulse'), 700); }
+  });
+  $('#back').addEventListener('click', () => { if (step > 1) { step--; show(); } });
+  show();
+})();
+</script>
+</body>
+</html>

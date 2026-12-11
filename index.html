@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STUNT: your coin's fees fund the stunt</title>
+<meta name="description" content="A pump.fun launchpad where creator fees fill a stunt fund. Holders vote. When the fund is full, the stunt happens, and the footage lands here. Preview.">
+<meta property="og:title" content="STUNT: put your coin in the sky">
+<meta property="og:description" content="Creator fees fill a stunt fund. Holders vote. The fund fills, the stunt flies, the footage lands here.">
+<meta property="og:image" content="https://continad.github.io/stunt-site/assets/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#05070d">
+<link rel="preload" href="assets/fonts/bigshouldersdisplay-900-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/img/hero-skyline.webp" as="image">
+<link rel="stylesheet" href="vendor/lenis.css">
+<link rel="stylesheet" href="css/stunt.css?v=6">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="grainf"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .9 0"/></filter>
+</svg>
+<div class="grain" aria-hidden="true"></div>
+
+<!-- COLD OPEN -->
+<div class="cold" id="cold" aria-hidden="true">
+  <div class="cold-bar cold-bar--t"></div>
+  <div class="cold-bar cold-bar--b"></div>
+  <div class="leader">
+    <svg viewBox="0 0 200 200" class="leader-svg">
+      <circle cx="100" cy="100" r="86" class="lr"/>
+      <circle cx="100" cy="100" r="70" class="lr lr--in"/>
+      <path class="lsweep" d="M100 100 L100 14 A86 86 0 0 1 100 14 Z"/>
+      <line x1="0" y1="100" x2="200" y2="100" class="lx"/><line x1="100" y1="0" x2="100" y2="200" class="lx"/>
+    </svg>
+    <span class="leader-n">3</span>
+  </div>
+  <p class="card" data-i="0">Every trade pays a fee.</p>
+  <p class="card" data-i="1">Most fees just disappear.</p>
+  <p class="card" data-i="2">Yours <em>buy the stunt.</em></p>
+  <button class="cold-skip" type="button">Skip intro</button>
+</div>
+
+<div class="slate" id="slate" aria-hidden="true">
+  <svg class="slate-clap" viewBox="0 0 120 22"><rect x="0" y="0" width="120" height="22" rx="2"/><path d="M14 0h14L16 22H2zM44 0h14L46 22H32zM74 0h14L76 22H62zM104 0h14l-12 22H92z"/></svg>
+  <div class="slate-body"><span class="slate-sc">Scene <b id="slate-n">2</b></span><span class="slate-t" id="slate-t">The banner run</span><span class="slate-tk">Take <b>1</b></span></div>
+</div>
+<header class="nav" id="nav">
+  <a class="brand" href="#top" aria-label="STUNT home">
+    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 13h26v15H3z"/><path class="clap" d="M3 7.5 27.6 3l1 5.4L4 13z"/><path class="stripe" d="m7.5 6.7 3.6 4.9M13.9 5.5l3.6 4.9M20.3 4.4l3.6 4.9"/></svg>
+    <span>STUNT</span>
+  </a>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="#vote">Vote</a>
+    <a href="#files">Case files</a>
+    <a href="#paste">Your coin</a>
+    <a href="#how">How it works</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <button class="preview" type="button" aria-describedby="preview-tip">Preview<span class="preview-tip" id="preview-tip" role="tooltip">Simulated data. No coin is live and no stunt has been booked. Vendor prices are real list prices, checked Dec 2026.</span></button>
+  <a class="btn btn--gold nav-cta" href="launch.html">Launch a coin</a>
+</header>
+
+<main id="top">
+<!-- SCENE 1: HERO -->
+<section class="hero" id="hero" aria-label="Put your coin in the sky">
+  <div class="hero-plate"><img src="assets/img/hero-skyline.webp" alt="" width="2048" height="1143"></div>
+  <canvas class="swarm" id="swarm" aria-hidden="true"></canvas>
+  <div class="hero-shade" aria-hidden="true"></div>
+  <div class="hud" aria-hidden="true">
+    <span class="hud-tl">Reel 01 <b>Cold open</b></span>
+    <span class="hud-tr"><i class="rec"></i><span id="tc">00:00:00:00</span></span>
+    <span class="hud-bl" id="dronecount">0 drones in formation</span>
+    <span class="hud-br"><span id="scene-n">Scene 1</span> of 6</span>
+    <i class="hud-c hud-c--tl"></i><i class="hud-c hud-c--tr"></i><i class="hud-c hud-c--bl"></i><i class="hud-c hud-c--br"></i>
+  </div>
+  <div class="hero-copy" id="hero-copy">
+    <h1 class="h1"><span class="h1-a">Put your coin</span> <em class="h1-b">in the sky.</em></h1>
+    <div class="hero-side">
+      <p class="lede">Your coin's creator fees fill a stunt fund. Holders vote on the stunt. When the fund is full, it happens, on camera.</p>
+      <div class="hero-act">
+        <a class="btn btn--gold" href="launch.html">Launch a coin</a>
+        <a class="btn btn--ghost" href="#vote" data-scroll>See the stunts</a>
+      </div>
+    </div>
+  </div>
+  <div class="beats" aria-live="polite">
+    <p class="beat" data-b="1"><span class="beat-k">01</span>Every trade on your coin pays a <b>creator fee.</b></p>
+    <p class="beat" data-b="2"><span class="beat-k">02</span>The fee fills a fund. Holders <b>vote on the stunt.</b></p>
+    <p class="beat" data-b="3"><span class="beat-k">03</span>Fund full, stunt booked. <b>A real plane. A real sky.</b></p>
+  </div>
+  <div class="scrollcue" aria-hidden="true"><span>Scroll</span><i></i></div>
+</section>
+
+<!-- SCENE 2: BANNER RUN -->
+<section class="run" id="run" data-scene="2" data-title="The banner run" aria-label="Stunt one: the banner run">
+  <div class="run-plate"><img src="assets/img/beach-sky.webp" alt="" loading="lazy" width="2048" height="1143"></div>
+  <div class="run-back" aria-hidden="true"><span>Over the beach</span></div>
+  <canvas class="run-gl" id="rungl" aria-hidden="true"></canvas>
+  <div class="run-copy">
+    <p class="kicker">Stunt 01 · The banner run</p>
+    <h2 class="h2">Two hours over the beach. <em>Your ticker on the tail.</em></h2>
+    <dl class="spec">
+      <div><dt>Tow, 2 hr min.</dt><dd>$2,550</dd></div>
+      <div><dt>Logo panel</dt><dd>$500</dd></div>
+      <div><dt>Film crew</dt><dd>~$377</dd></div>
+      <div class="spec-t"><dt>Fund target</dt><dd>$3,430</dd></div>
+    </dl>
+    <p class="fine">Public list prices from US vendors, checked Dec 2026. Permits and travel can add to it.</p>
+  </div>
+</section>
+
+<!-- SCENE 3: VOTE -->
+<section class="vote" id="vote" data-scene="3" data-title="The vote" aria-label="Vote on the next stunt">
+  <div class="vote-pin">
+    <div class="vote-head">
+      <div>
+        <p class="kicker">Now showing · $STUNT</p>
+        <h2 class="h2">Pick the stunt. <em>Fill the tank.</em></h2>
+      </div>
+      <div class="meter" id="meter">
+        <div class="meter-top">
+          <span class="meter-l">Stunt fund</span>
+          <span class="meter-v"><b id="fund-now">$0</b> of <span id="fund-goal">$3,430</span></span>
+        </div>
+        <div class="meter-bar"><i id="fund-bar"></i><span class="meter-ticks"></span></div>
+        <div class="meter-feed" id="feed"><span>Waiting for trades…</span></div>
+      </div>
+    </div>
+    <div class="posters" id="posters"></div>
+  </div>
+</section>
+
+<!-- SCENE 4: LIFTOFF -->
+<section class="lift" id="lift" data-scene="4" data-title="The fund fills" aria-label="When the fund fills">
+  <div class="lift-pin" id="liftpin">
+    <div class="tank" aria-hidden="true">
+      <div class="tank-fill" id="tankfill"><svg class="tank-wave" viewBox="0 0 400 40" preserveAspectRatio="none"><path d="M0 20 Q50 2 100 20 T200 20 T300 20 T400 20 V40 H0Z"/></svg></div>
+      <div class="tank-ticks"><i>100</i><i>90</i><i>80</i><i>70</i><i>60</i><i>50</i><i>40</i><i>30</i><i>20</i><i>10</i></div>
+    </div>
+    <canvas class="lift-fx" id="liftfx" aria-hidden="true"></canvas>
+    <div class="lift-ui">
+      <p class="lift-k">Fund fill · The Banner Run · $3,430</p>
+      <p class="tminus"><span>T–</span><b id="tm">10</b></p>
+      <div class="lift-row">
+        <p class="lift-line">Every trade tops up the tank. At 100%, voting locks and the stunt gets booked.</p>
+        <ol class="checklist" id="checklist">
+          <li data-at="20"><i></i>Fees flowing into the fund wallet</li>
+          <li data-at="50"><i></i>Leading stunt passes 50% of votes</li>
+          <li data-at="75"><i></i>Vendor approves the creative in writing</li>
+          <li data-at="92"><i></i>Vote locks, fund converts to USD</li>
+          <li data-at="100"><i></i>Booked. Date set, crew hired</li>
+        </ol>
+        <p class="tank-num"><b id="pct">0</b><span>%</span><small id="tankusd">$0 of $3,430</small></p>
+      </div>
+    </div>
+    <div class="greenlit" id="greenlit" aria-hidden="true"><span>Greenlit</span></div>
+    <div class="flash" id="flash" aria-hidden="true"></div>
+  </div>
+</section>
+
+<!-- SCENE 5: CASE FILES -->
+<section class="files" id="files" data-scene="5" data-title="Case files" aria-label="Mission complete: case files">
+  <div class="files-head">
+    <p class="kicker kicker--ink">Mission complete</p>
+    <h2 class="h2 h2--ink">The plan, then <em>the proof.</em></h2>
+    <p class="files-note"><b>Sample files.</b> Every finished stunt gets a case file: the previz next to the footage. Nothing has flown yet, so these frames are made up to show the format.</p>
+  </div>
+  <div class="dossiers" id="dossiers"></div>
+</section>
+
+<!-- SCENE 6: PASTE -->
+<section class="paste" id="paste" data-scene="6" data-title="Your coin" aria-label="Paste a coin">
+  <div class="paste-in">
+    <p class="kicker">Your coin</p>
+    <h2 class="h2">Paste a coin. <em>See its stunt.</em></h2>
+    <form class="paste-form" id="pasteform" autocomplete="off">
+      <label class="sr" for="coin">pump.fun link, mint address or ticker</label>
+      <input id="coin" name="coin" placeholder="pump.fun link, mint or $TICKER" spellcheck="false">
+      <button class="btn btn--gold" type="submit">Open the file</button>
+    </form>
+    <div class="paste-try"><span>Try</span><button type="button" data-t="$GOOSE">$GOOSE</button><button type="button" data-t="$MOTH">$MOTH</button><button type="button" data-t="$LOBSTA">$LOBSTA</button></div>
+    <p class="paste-msg" id="pastemsg" role="status"></p>
+  </div>
+  <article class="coinfile" id="coinfile" aria-live="polite"></article>
+</section>
+
+<!-- HOW -->
+<section class="how" id="how" aria-label="How it works">
+  <div class="how-head">
+    <p class="kicker">How it works</p>
+    <h2 class="h2">Four cuts. <em>No middleman holding the bag.</em></h2>
+  </div>
+  <ol class="steps">
+    <li class="step"><span class="step-n">1</span><h3>Launch with the split</h3><p>pump.fun lets a creator split creator fees across up to 10 wallets. One of yours is the stunt fund. The split locks once set.</p><p class="step-v">10 wallets max · shares total 100%</p></li>
+    <li class="step"><span class="step-n">2</span><h3>Trades fill the fund</h3><p>Every buy and sell pays the creator fee. Your stunt share lands in the fund wallet, visible on-chain.</p><p class="step-v">0.30% on the curve · up to 0.95% after</p></li>
+    <li class="step"><span class="step-n">3</span><h3>Holders vote</h3><p>Pick from the stunt menu. Snapshot at vote open, capped per wallet so one whale can't pick alone.</p><p class="step-v">Vote locks at 100% funded</p></li>
+    <li class="step"><span class="step-n">4</span><h3>We book, fly, film</h3><p>Licensed operators only. The footage lands on the coin's page next to the previz.</p><p class="step-v">Weather or a no from the vendor? Runner-up flies.</p></li>
+  </ol>
+  <div class="buyback">
+    <div class="bb-l"><p class="kicker">The platform cut</p><p class="bb-t">Platform fees buy back <b>$STUNT.</b></p></div>
+    <p class="bb-r">STUNT takes a small platform share of each coin's creator fees. It goes to market buys of $STUNT. No promise it moves the price; it's how the platform pays its way in public.</p>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="faq" id="faq" aria-label="Questions">
+  <div class="faq-head"><p class="kicker">Straight answers</p><h2 class="h2">Before you <em>ask.</em></h2></div>
+  <div class="faq-list">
+    <details><summary>Is any of this live?</summary><p>No. This is a preview. No coin has launched through STUNT, no stunt is booked, and every fund number on this page is simulated. The vendor prices are real public list prices, checked December 2026.</p></details>
+    <details><summary>Will vendors actually run a crypto ad?</summary><p>Some may say no. Screen networks and tow operators review every creative and can refuse it. We get written approval before a vote locks. If the winner refuses, the runner-up stunt goes instead.</p></details>
+    <details><summary>What if a stunt can't happen?</summary><p>Weather, a denied permit or a vendor saying no moves the fund to the runner-up. If nothing on the menu can run within 90 days, holders vote between a new menu and returning the fund to the coin's fee wallets.</p></details>
+    <details><summary>Is flying a banner or a drone show legal?</summary><p>Yes, with paperwork. Banner tow pilots hold an FAA certificate of waiver. Drone shows need a waiver to fly many drones with one pilot. Nobody flies near a stadium during a game. We only book operators who already hold the waivers.</p></details>
+    <details><summary>Who holds the money?</summary><p>The stunt fund is a multisig wallet that receives its share of creator fees on-chain. Vendors bill in dollars, so the fund converts to USD at booking. Every conversion and invoice gets posted.</p></details>
+    <details><summary>Does a stunt make my coin go up?</summary><p>No promise. A stunt is marketing you can see from the beach. It is not a return, and nobody should buy a coin expecting one.</p></details>
+    <details><summary>Are those stunt photos real?</summary><p>No. The posters and case-file frames are made-up images to show what a stunt page will look like. The cities in them are fictional too.</p></details>
+  </div>
+</section>
+</main>
+
+<footer class="credits" id="credits">
+  <div class="credits-roll" id="roll">
+    <p class="cr-h">STUNT</p>
+    <dl>
+      <div><dt>Directed by</dt><dd>Your holders</dd></div>
+      <div><dt>Produced by</dt><dd>Creator fees</dd></div>
+      <div><dt>Stunt coordination</dt><dd>Licensed operators only</dd></div>
+      <div><dt>Aerial unit</dt><dd>Whoever wins the vote</dd></div>
+      <div><dt>Bookkeeping</dt><dd>On-chain, in public</dd></div>
+      <div><dt>Platform fees</dt><dd>Buy back $STUNT</dd></div>
+    </dl>
+    <p class="cr-note">No coins were launched and no planes were flown in the making of this preview.</p>
+    <p class="cr-links"><a href="launch.html">Launch a coin</a><a href="#faq">FAQ</a><a href="#top" data-scroll>Back to the top</a></p>
+  </div>
+  <p class="wordmark" aria-hidden="true">STUNT</p>
+</footer>
+
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/ScrollTrigger.min.js"></script>
+<script src="vendor/SplitText.min.js"></script>
+<script src="vendor/lenis.min.js"></script>
+<script src="js/data.js?v=6"></script>
+<script src="js/main.js?v=6"></script>
+<script type="module" src="js/swarm.js?v=6"></script>
+<script type="module" src="js/run.js?v=6"></script>
+</body>
+</html>
